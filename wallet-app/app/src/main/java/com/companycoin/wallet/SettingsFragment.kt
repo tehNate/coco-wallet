@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.companycoin.wallet.crypto.Amounts
 import com.companycoin.wallet.crypto.ApiException
 import com.companycoin.wallet.crypto.AuthApi
 import com.companycoin.wallet.crypto.CoCoChainClient
@@ -221,13 +222,18 @@ class SettingsFragment : Fragment() {
                     else runCatching { CoCoChainClient(base, null).getBalance(address, CoinType.COCO) }
                         .getOrElse { "error: ${it.message}" }
                 }
+                val balanceDisplay = balance.toBigIntegerOrNull()?.let {
+                    Amounts.formatBaseUnits(balance, CoinType.COCO.decimals)
+                } ?: balance
                 val text = buildString {
                     appendLine("App: $version")
                     appendLine("Server: $base")
                     appendLine("Address: $address")
-                    appendLine("COCO balance: $balance")
+                    appendLine("COCO balance: $balanceDisplay")
                     appendLine("Biometric/credential: $biometric")
                     appendLine("Last send: ${WalletDiag.lastSendStatus ?: "none"}")
+                    appendLine("Last tx: ${WalletDiag.lastSendTxHash ?: "none"}")
+                    appendLine("Last tx block: ${WalletDiag.lastSendBlock ?: "none"}")
                     appendLine("Last error: ${WalletDiag.lastSendError ?: "none"}")
                 }
                 AlertDialog.Builder(context)

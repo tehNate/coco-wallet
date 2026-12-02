@@ -3,11 +3,11 @@
 Standalone Android wallet for the CoCo / Company Coin ecosystem.
 
 - **Package:** `com.companycoin.wallet`
-- **Version:** 2.1.2 (versionCode 8)
+- **Version:** 2.2.0 (versionCode 9)
 - **Min SDK:** 24
 - **Target SDK:** 34
 - **License:** GNU General Public License v3.0
-- **Tested APK:** `ANDROID/coco-wallet-2.1.2-debug.apk`
+- **Tested APK:** `ANDROID/coco-wallet-2.2.0-debug.apk`
 
 ## Supported functionality
 
@@ -23,42 +23,49 @@ CoCo signing happens on-device; the CoCo website API prepares and submits the
 transfer. BTC uses mempool.space for UTXOs, fees, and broadcast. ETH/ERC-20 uses
 the configured JSON-RPC endpoint. SOL uses the configured Solana RPC.
 
-## Mainnet status (2026-11-16)
+## Mainnet status (2026-12-02)
 
-CoCo send/receive was verified on CoCo mainnet with a real 1 COCO transfer.
-See [`docs/MAINNET_TEST.md`](docs/MAINNET_TEST.md) for the addresses, tx hashes,
-and block proof.
+CoCo mainnet create / load / fund / send / receive was tested on **2.2.0** with
+**25 successful transfers**, including **11 complete round-trip cycles**
+(22 sends) between the test wallet and the stress wallet. Every transfer was
+included on chain; no transfer failed after the new preflight check.
 
-The successful test used the beta gateway:
+See [`docs/MAINNET_TEST.md`](docs/MAINNET_TEST.md) and
+[`docs/TEST_REPORT_20261202.md`](docs/TEST_REPORT_20261202.md) for addresses,
+transaction hashes, block numbers, and the full test matrix.
 
-**Settings → Use beta server (cocoio.cc)**
+### 2.2.0 fixes
 
-v2.1.2 now defaults to that beta gateway. The production `companycoin.org`
-gateway timed out for sends during this test and is being revalidated. You can
-switch back to production in Settings once it is confirmed.
+- **Exact COCO balance formatting.** Whole-number balances (for example 1 or 3
+  COCO) now display as `1.000000` / `3.000000`, not `0.000000`. Amount parsing
+  and formatting now use `BigDecimal` in
+  `shared/wallet-core/src/main/java/com/companycoin/wallet/crypto/Amounts.kt`.
+- **Transaction hash receipts.** Send success now shows the **extrinsic hash**
+  and inclusion block, not the block hash. Diagnostics additionally records
+  `Last tx` and `Last tx block`.
+- **Balance/fee preflight.** COCO sends are checked against the spendable
+  balance plus a 0.001 COCO fee reserve before signing. An unaffordable send is
+  rejected locally; no fee is paid and no nonce is consumed.
+- **Duplicate import cleanup.** Importing the same mnemonic or raw seed now
+  switches to the existing wallet instead of creating another entry. Existing
+  duplicate entries are removed on first launch.
+- **Version and diagnostics.** Diagnostics now show the exact server, address,
+  formatted balance, last send, last tx hash, and last tx block.
 
-BTC, ETH, and SOL are implemented and covered by offline vector tests and a
-Solana devnet simulation, but they have not been mainnet-tested. They are marked
-**coming soon** in the release announcement.
+### 2.1.2 baseline
 
-### 2.1.1 fix
-
-COCO balance responses are now converted from human COCO to planck before the
-UI applies its decimal formatting. This fixes an integer COCO balance showing as
-`0.000000` (for example, 10 COCO now displays as `10.000000`).
-
-### 2.1.2 default gateway
-
-The beta gateway (`https://cocoio.cc`) is now the default while the production
-`companycoin.org` send gateway is revalidated. The tested send path is unchanged.
+- Planck conversion fix for COCO balances.
+- Standard BIP39/BIP32 derivation for BTC/ETH/USDC/USDT and standard
+  BIP39/SLIP-0010 derivation for SOL.
+- BTC/ETH/SOL transfer implementations and ERC-20 transfers.
 
 ## Derivation
 
-- **CoCo:** Substrate `mnemonicToMiniSecret` + Ed25519, SS58 address.
+- **CoCo:** Substrate `mnemonicToMiniSecret` + Ed25519, SS58 prefix 42.
 - **BTC/ETH/USDC/USDT:** standard BIP39 seed + BIP32:
   - BTC `m/44'/0'/0'/0/0`
   - ETH `m/44'/60'/0'/0/0`
-- **SOL:** standard BIP39 seed + SLIP-0010:
+- **SOL:** standard BIP39 + SLIP-0010:
   - `m/44'/501'/0'/0'/0'`
 
 The BTC/ETH/SOL addresses match MetaMask, Electrum, and Phantom for the same
@@ -87,11 +94,12 @@ cd wallet-app
 ./gradlew :wallet-core:test
 ```
 
-The offline suite covers CoCo/Ed25519, standard BIP39/BIP32/SLIP-0010 vectors,
-ETH address/signing, BTC P2PKH transaction signing (verified with bitcoinj), and
-Solana message/signature construction.
+The offline suite covers CoCo/Ed25519, exact amount conversion, standard
+BIP39/BIP32/SLIP-0010 vectors, ETH address/signing, BTC P2PKH transaction
+signing (verified with bitcoinj), and Solana message/signature construction.
+The 2.2.0 run completed **38 tests, 0 failures, 10 opt-in live tests skipped**.
 
-A real CoCo mainnet send/receive test is documented in
+Real CoCo mainnet create/load/fund/send/receive tests are documented in
 [`docs/MAINNET_TEST.md`](docs/MAINNET_TEST.md).
 
 Opt-in live checks:
@@ -109,9 +117,8 @@ SOLANA_LIVE_TEST=1 SOLANA_TEST_PRIVATE_KEY=<64-hex> ./gradlew :wallet-core:testD
 ## Known limitations
 
 - Beta/debug build. It has not been independently audited.
-- The production `companycoin.org` send gateway timed out during the 2026-11-16
-  test. Use the beta gateway (`cocoio.cc`) until the production path is
-  revalidated.
+- BTC/ETH/SOL sends are implemented but have not been mainnet-tested. They are
+  marked **coming soon** in the release announcement.
 - BTC sends from legacy P2PKH inputs. No RBF/CPFP, and the fee estimate is
   conservative rather than exact.
 - ETH uses legacy `gasPrice`, not EIP-1559. ERC-20 sends use a fixed gas limit.

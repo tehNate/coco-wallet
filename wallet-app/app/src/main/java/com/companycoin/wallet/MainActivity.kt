@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
         walletManager.repairLegacyAddresses()
         walletManager.repairStandardDerivation()
         walletManager.repairWalletProfiles()
+        walletManager.repairDuplicateWallets()
         initFragments()
         setupBottomNavigation()
         binding.bottomNavigation.selectedItemId = R.id.nav_coins

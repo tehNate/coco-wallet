@@ -31,6 +31,11 @@ class MultiWalletManager(private val context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("coco_multi_wallet", Context.MODE_PRIVATE)
 
+    /** True when the most recent import resolved to an already-present wallet. */
+    @Volatile
+    var lastImportWasDuplicate: Boolean = false
+        private set
+
     companion object {
         private const val KEYSTORE_ALIAS = "coco_wallet_key"
         private const val PREF_WALLET_LIST = "wallet_list"
@@ -156,11 +161,16 @@ class MultiWalletManager(private val context: Context) {
         return profile
     }
     
-    /** Import wallet from mnemonic phrase */
+    /** Import wallet from mnemonic phrase. Returns an existing wallet if the seed is already present. */
     fun importWallet(mnemonic: String, name: String = "Imported ${System.currentTimeMillis().toString().takeLast(4)}"): WalletProfile? {
+        lastImportWasDuplicate = false
         return try {
             if (!LocalWallet.isValidMnemonic(mnemonic)) return null
             val seed = LocalWallet.mnemonicToSeed(mnemonic)
+            existingWalletForSeed(seed)?.let {
+                lastImportWasDuplicate = true
+                return it
+            }
             val profile = WalletProfile.create(name)
             saveWalletData(profile.id, mnemonic, seed)
             saveWalletProfile(profile)
@@ -182,31 +192,38 @@ class MultiWalletManager(private val context: Context) {
     /** Delete a wallet permanently */
     fun deleteWallet(walletId: String): Boolean {
         if (walletId !in getWalletIds()) return false
-        
+
         // Remove from list
         val currentList = getWalletIds().toMutableList()
         currentList.remove(walletId)
         updateWalletList(currentList)
-        
-        // Delete all wallet data
+        deleteWalletDataOnly(walletId)
+
+        // Switch to another wallet if deleted was active
+        if (getActiveWalletId() == walletId) {
+            currentList.firstOrNull()?.let { setActiveWallet(it) }
+        }
+
+        return true
+    }
+
+    private fun deleteWalletDataOnly(walletId: String) {
         val editor = prefs.edit()
         editor.remove("wallet_${walletId}_profile")
         editor.remove("wallet_${walletId}_mnemonic")
         editor.remove("wallet_${walletId}_seed")
+        editor.remove("wallet_${walletId}_iv")
+        editor.remove("wallet_${walletId}_seed_iv")
         for (coin in CoinType.entries) {
             editor.remove("wallet_${walletId}_addr_${coin.name}")
             editor.remove("wallet_${walletId}_pub_${coin.name}")
             editor.remove("wallet_${walletId}_priv_${coin.name}")
             editor.remove("wallet_${walletId}_priv_iv_${coin.name}")
+            editor.remove("wallet_${walletId}_legacy_addr_${coin.name}")
+            editor.remove("wallet_${walletId}_legacy_pub_${coin.name}")
+            editor.remove("wallet_${walletId}_legacy_priv_${coin.name}")
         }
         editor.apply()
-        
-        // Switch to another wallet if deleted was active
-        if (getActiveWalletId() == walletId) {
-            getWalletIds().firstOrNull()?.let { setActiveWallet(it) }
-        }
-        
-        return true
     }
     
     /** Rename a wallet */
@@ -239,10 +256,15 @@ class MultiWalletManager(private val context: Context) {
 
     /** Import a raw 32-byte Ed25519 seed (64 hex chars). No mnemonic. */
     fun importFromSeed(seedHex: String, name: String = "Imported ${System.currentTimeMillis().toString().takeLast(4)}"): WalletProfile? {
+        lastImportWasDuplicate = false
         val clean = seedHex.trim().removePrefix("0x")
         if (!clean.matches(Regex("^[0-9a-fA-F]{64}$"))) return null
         return try {
             val seed = ByteArray(32) { clean.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+            existingWalletForSeed(seed)?.let {
+                lastImportWasDuplicate = true
+                return it
+            }
             val profile = WalletProfile.create(name)
             saveWalletDataSeedOnly(profile.id, seed)
             saveWalletProfile(profile)
@@ -385,6 +407,43 @@ class MultiWalletManager(private val context: Context) {
             if (prefs.getString("wallet_${id}_addr_${coinType.name}", null) == address) return id
         }
         return null
+    }
+
+    /** Resolve an already-imported seed to its wallet, switching to it. */
+    private fun existingWalletForSeed(seed: ByteArray): WalletProfile? {
+        if (seed.size < 32) return null
+        val address = LocalWallet.deriveKeyPair(seed.copyOf(32)).address
+        val id = findWalletByAddress(address, CoinType.COCO) ?: return null
+        val profile = getWalletProfile(id)
+        if (profile != null) setActiveWallet(id)
+        return profile
+    }
+
+    /**
+     * Remove duplicate wallet entries that resolve to the same COCO address.
+     * The first entry in wallet_list is kept; later duplicates are removed.
+     * This clears duplicates created by app versions that allowed the same
+     * seed to be imported repeatedly.
+     */
+    fun repairDuplicateWallets() {
+        val keep = mutableListOf<String>()
+        val duplicates = mutableListOf<String>()
+        val seen = mutableSetOf<String>()
+        for (walletId in getWalletIds()) {
+            val address = prefs.getString("wallet_${walletId}_addr_COCO", null)
+            if (address.isNullOrBlank() || seen.add(address)) {
+                keep.add(walletId)
+            } else {
+                duplicates.add(walletId)
+            }
+        }
+        if (duplicates.isEmpty()) return
+        duplicates.forEach { deleteWalletDataOnly(it) }
+        updateWalletList(keep)
+        val active = prefs.getString(PREF_ACTIVE_WALLET, null)
+        if (active == null || active in duplicates || active !in keep) {
+            keep.firstOrNull()?.let { setActiveWallet(it) }
+        }
     }
     
     /** Get active wallet's public key for a coin type */

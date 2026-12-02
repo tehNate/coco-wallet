@@ -25,6 +25,13 @@ import kotlinx.coroutines.withContext
 
 class WalletFragment : Fragment() {
 
+    companion object {
+        // Conservative reserve for the COCO transfer fee (~0.0001 COCO in
+        // practice). Preflight rejects obvious insufficient-balance sends so
+        // the user does not pay a fee for a transfer that cannot succeed.
+        private val COCO_FEE_BUFFER_PLANCK = java.math.BigInteger.valueOf(1_000_000_000L)
+    }
+
     private var _binding: FragmentWalletBinding? = null
     private val binding get() = _binding!!
     private lateinit var walletManager: MultiWalletManager
@@ -119,11 +126,8 @@ class WalletFragment : Fragment() {
                 catch (e: Exception) { error = e.message; null }
             }
             if (balance != null) {
-                val bd = balance.toBigIntegerOrNull()
-                val display = if (bd != null) {
-                    val divisor = Math.pow(10.0, selectedCoin.decimals.toDouble())
-                    String.format("%.${selectedCoin.decimals.coerceAtMost(6)}f", bd.toDouble() / divisor)
-                } else balance
+                val display = Amounts.formatBaseUnits(balance, selectedCoin.decimals)
+                    ?: balance
                 binding.balanceAmount.text = "$display ${selectedCoin.symbol}"
             } else {
                 binding.balanceAmount.text = "Error"
@@ -159,6 +163,10 @@ class WalletFragment : Fragment() {
                 if (to.isBlank() || amount.isBlank()) {
                     Toast.makeText(context, "Enter recipient and amount", Toast.LENGTH_SHORT).show(); return@setPositiveButton
                 }
+                val amountUnits = Amounts.parseToBaseUnits(amount, selectedCoin.decimals)
+                if (amountUnits == null || amountUnits.signum() <= 0) {
+                    Toast.makeText(context, "Enter a valid positive amount (max ${selectedCoin.decimals} decimals)", Toast.LENGTH_LONG).show(); return@setPositiveButton
+                }
                 val client = rpcClients[selectedCoin]
                 if (client == null) { Toast.makeText(context, "Chain not available", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
                 if (!client.isValidAddress(to, selectedCoin)) {
@@ -168,25 +176,54 @@ class WalletFragment : Fragment() {
                 if (pk == null) { Toast.makeText(context, "Wallet key unavailable", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
                 lifecycleScope.launch {
                     var error: String? = null
-                    val txHash = withContext(Dispatchers.IO) {
-                        try { client.submitTransfer(pk, to, amount, selectedCoin) }
-                        catch (e: Exception) { error = e.message; null }
+                    val receipt = withContext(Dispatchers.IO) {
+                        try {
+                            if (selectedCoin == CoinType.COCO) {
+                                val from = walletManager.getAddress(selectedCoin, useTestnet)
+                                    ?: throw ApiException(0, "Wallet address unavailable")
+                                val balance = client.getBalance(from, selectedCoin).toBigIntegerOrNull()
+                                if (balance != null && balance < amountUnits + COCO_FEE_BUFFER_PLANCK) {
+                                    val buffer = Amounts.formatBaseUnits(
+                                        COCO_FEE_BUFFER_PLANCK.toString(), CoinType.COCO.decimals
+                                    ) ?: "0.001000"
+                                    throw ApiException(
+                                        0,
+                                        "Insufficient balance for amount + network fee. Keep at least $buffer COCO for fees."
+                                    )
+                                }
+                            }
+                            client.submitTransferReceipt(pk, to, amount, selectedCoin)
+                        } catch (e: Exception) { error = e.message; null }
                     }
-                    if (txHash != null) {
-                        val short = if (txHash.length > 18) txHash.take(10) + "…" + txHash.takeLast(6) else txHash
+                    if (receipt != null) {
+                        val short = shortHash(receipt.txHash)
+                        val pending = receipt.status == "pending"
+                        val block = receipt.blockNumber?.let { " @ block $it" } ?: ""
                         WalletDiag.lastSendError = null
-                        WalletDiag.lastSendStatus = "Included: $short"
-                        Toast.makeText(context, "Sent ✓ included ($short)", Toast.LENGTH_LONG).show()
+                        WalletDiag.lastSendTxHash = receipt.txHash
+                        WalletDiag.lastSendBlock = receipt.blockNumber
+                        WalletDiag.lastSendStatus = "${if (pending) "Pending" else "Included"}: $short$block"
+                        Toast.makeText(
+                            context,
+                            if (pending) "Broadcast ✓ pending ($short)"
+                            else "Sent ✓ included ($short)$block",
+                            Toast.LENGTH_LONG,
+                        ).show()
                         refreshBalance()
                     } else {
                         WalletDiag.lastSendError = error ?: "unknown error"
                         WalletDiag.lastSendStatus = null
+                        WalletDiag.lastSendTxHash = null
+                        WalletDiag.lastSendBlock = null
                         Toast.makeText(context, "Send failed: ${error ?: "unknown error"}", Toast.LENGTH_LONG).show()
                     }
                 }
             }
             .setNegativeButton("Cancel", null).show()
     }
+
+    private fun shortHash(hash: String): String =
+        if (hash.length > 18) hash.take(10) + "…" + hash.takeLast(6) else hash
 
     private fun onReceive() {
         val addr = walletManager.getAddress(selectedCoin, useTestnet) ?: run {
@@ -410,7 +447,12 @@ class WalletFragment : Fragment() {
                     if (profile != null) {
                         updateWalletUI()
                         syncWalletToAccount()
-                        Toast.makeText(context, "Imported: ${profile.getDisplayName()}", Toast.LENGTH_LONG).show()
+                        val message = if (walletManager.lastImportWasDuplicate) {
+                            "Already imported — switched to ${profile.getDisplayName()}"
+                        } else {
+                            "Imported: ${profile.getDisplayName()}"
+                        }
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     } else {
                         Toast.makeText(context, "Import failed", Toast.LENGTH_SHORT).show()
                     }

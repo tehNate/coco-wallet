@@ -14,9 +14,30 @@ interface ChainRpcClient {
     fun getBalance(address: String, coinType: CoinType): String
     fun getTransactionHistory(address: String, coinType: CoinType): List<CoinTransaction>
     fun submitTransfer(privateKey: ByteArray, to: String, amount: String, coinType: CoinType): String?
+
+    /**
+     * Full transfer receipt. Clients that only know a tx hash can use the
+     * default implementation; CoCo overrides this with block information so
+     * the UI can show the tx hash and the inclusion block, not the block hash.
+     */
+    fun submitTransferReceipt(
+        privateKey: ByteArray,
+        to: String,
+        amount: String,
+        coinType: CoinType,
+    ): TransferReceipt? = submitTransfer(privateKey, to, amount, coinType)
+        ?.let { TransferReceipt(it) }
+
     fun getGasEstimate(from: String, to: String, amount: String, coinType: CoinType): String
     fun isValidAddress(address: String, coinType: CoinType): Boolean
 }
+
+data class TransferReceipt(
+    val txHash: String,
+    val blockHash: String? = null,
+    val blockNumber: Long? = null,
+    val status: String = "included",
+)
 
 data class CoinTransaction(
     val hash: String,
@@ -97,7 +118,15 @@ class CoCoChainClient(private val serverUrl: String, private val authToken: Stri
         if (coinType == CoinType.COCO) LocalWallet.isValidAddress(address)
         else address.matches(Regex("^5[1-9A-HJ-NP-Za-km-z]{46,47}$"))
 
-    override fun submitTransfer(privateKey: ByteArray, to: String, amount: String, coinType: CoinType): String? {
+    override fun submitTransfer(privateKey: ByteArray, to: String, amount: String, coinType: CoinType): String? =
+        submitTransferReceipt(privateKey, to, amount, coinType)?.txHash
+
+    override fun submitTransferReceipt(
+        privateKey: ByteArray,
+        to: String,
+        amount: String,
+        coinType: CoinType,
+    ): TransferReceipt? {
         if (!LocalWallet.isValidAddress(to)) throw ApiException(0, "Invalid recipient address")
         val keypair = LocalWallet.deriveKeyPair(privateKey.copyOf(32))
         val fromAddress = keypair.address
@@ -121,7 +150,23 @@ class CoCoChainClient(private val serverUrl: String, private val authToken: Stri
         if (out.optString("status") == "failed") {
             throw ApiException(0, out.optString("error", "Transfer failed"))
         }
-        return out.optString("blockHash", "").ifBlank { out.optString("hash", "").ifBlank { null } }
+        // The website returns both the extrinsic hash (`hash`) and the
+        // inclusion block hash (`blockHash`). The tx hash is what users need
+        // in a block explorer; prefer it and keep the block for context.
+        val txHash = out.optString("hash", "").ifBlank {
+            out.optString("blockHash", "")
+        }
+        if (txHash.isBlank()) return null
+        val blockHash = out.optString("blockHash", "").ifBlank { null }
+        val blockNumber = if (out.has("blockNumber") && !out.isNull("blockNumber")) {
+            out.optLong("blockNumber")
+        } else null
+        return TransferReceipt(
+            txHash = txHash,
+            blockHash = blockHash,
+            blockNumber = blockNumber,
+            status = out.optString("status", "included"),
+        )
     }
 }
 
