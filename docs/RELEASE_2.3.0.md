@@ -39,6 +39,18 @@ Release Fresh funding:
 - balance after funding: `0.100000 COCO`
 - after 0.05 send: `0.049891842854 COCO`
 
+After the release-signed install, a further **5 round-trip cycles (10 sends)**
+were run on the hardened 204 gateway. Final balances:
+
+- A `11.356836857078` COCO
+- `Stress Restored` `2.898053171372` COCO
+
+Final release-signed tx:
+
+- `0x48554e8817a321160cbf95f7682a1d273c3733e94f4aefece968c3c132325ce3`
+- block `3022287`
+- diagnostics: `Last tx block: 3022287`, `Last error: none`
+
 Diagnostics on the release build:
 
 ```text
