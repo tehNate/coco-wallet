@@ -3,11 +3,12 @@
 Standalone Android wallet for the CoCo / Company Coin ecosystem.
 
 - **Package:** `com.companycoin.wallet`
-- **Version:** 2.2.0 (versionCode 9)
+- **Version:** 2.3.0 (versionCode 10)
 - **Min SDK:** 24
 - **Target SDK:** 34
 - **License:** GNU General Public License v3.0
-- **Tested APK:** `ANDROID/coco-wallet-2.2.0-debug.apk`
+- **Release APK:** `ANDROID/coco-wallet-2.3.0-release.apk`
+- **Debug APK:** `ANDROID/coco-wallet-2.3.0-debug.apk`
 
 ## Supported functionality
 
@@ -16,23 +17,39 @@ Standalone Android wallet for the CoCo / Company Coin ecosystem.
 | **CoCo (COCO)** | Yes | Yes — server-assisted, signed on-device |
 | Bitcoin (BTC) | Yes | Implemented — mainnet testing pending |
 | Ethereum (ETH) | Yes | Implemented — mainnet testing pending |
-| Solana (SOL) | Yes | Implemented — mainnet testing pending |
+| **Avalanche (AVAX C-Chain)** | Yes | Native, signed on-device — live send pending funding |
+| **Solana (SOL)** | Yes | Native, signed on-device — live send pending funding |
 | USDC / USDT (ERC-20) | Yes | Implemented — mainnet testing pending |
 
 CoCo signing happens on-device; the CoCo website API prepares and submits the
-transfer. BTC uses mempool.space for UTXOs, fees, and broadcast. ETH/ERC-20 uses
-the configured JSON-RPC endpoint. SOL uses the configured Solana RPC.
+transfer. BTC uses mempool.space for UTXOs, fees, and broadcast. ETH/ERC-20 and
+AVAX use the configured JSON-RPC endpoint. SOL uses the configured Solana RPC.
+AVAX and SOL keys stay on the device; no server-side signing.
 
 ## Mainnet status (2026-12-02)
 
 CoCo mainnet create / load / fund / send / receive was tested on **2.2.0** with
 **25 successful transfers**, including **11 complete round-trip cycles**
-(22 sends) between the test wallet and the stress wallet. Every transfer was
-included on chain; no transfer failed after the new preflight check.
+(22 sends). The **2.3.0 release-signed** build was then installed on clean app
+data and all six wallets were restored from seed; a full release-signed
+round-trip succeeded (tx `0x9895c75b…` → `0xee6cb42e…`).
 
-See [`docs/MAINNET_TEST.md`](docs/MAINNET_TEST.md) and
-[`docs/TEST_REPORT_20261202.md`](docs/TEST_REPORT_20261202.md) for addresses,
-transaction hashes, block numbers, and the full test matrix.
+AVAX C-Chain and SOL support are present with on-device signing, verified
+address derivation and read-only mainnet balances. Live AVAX/SOL sends are
+pending a funded test amount; the receiving addresses are in the release report.
+
+See [`docs/RELEASE_2.3.0.md`](docs/RELEASE_2.3.0.md) and
+[`docs/MAINNET_TEST.md`](docs/MAINNET_TEST.md).
+
+### 2.3.0 additions
+
+- **Native AVAX C-Chain**: secp256k1, `m/44'/9000'/0'/0/0`, chain ID 43114,
+  receive/balance/send UI and on-device signing.
+- **Native SOL**: `m/44'/501'/0'/0'/0'`, on-device Ed25519 signing.
+- **Production release signing**: RSA 4096 `coco-wallet` key, encrypted
+  local backup, release APK.
+- **Release-signed install test**: uninstall debug, install release, restore
+  all wallets from seed, send/receive on mainnet.
 
 ### 2.2.0 fixes
 
@@ -83,9 +100,16 @@ cd wallet-app
 
 The output APK is written under `wallet-app/app/build/outputs/apk/debug/`.
 
-Release signing is intentionally not included. Provide your own keystore
-through `COCO_STORE_FILE`, `COCO_STORE_PASSWORD`, `COCO_KEY_ALIAS`, and
-`COCO_KEY_PASSWORD`.
+Release signing uses a local production keystore. Set `COCO_STORE_FILE`,
+`COCO_STORE_PASSWORD`, `COCO_KEY_ALIAS`, and `COCO_KEY_PASSWORD` in the build
+environment; never commit the keystore or passwords.
+
+```bash
+cd wallet-app
+set -a; . ~/.coco-keys/secrets.env; set +a
+./gradlew assembleRelease
+```
+The release APK is written under `wallet-app/app/build/outputs/apk/release/`.
 
 ## Tests
 
@@ -97,10 +121,12 @@ cd wallet-app
 The offline suite covers CoCo/Ed25519, exact amount conversion, standard
 BIP39/BIP32/SLIP-0010 vectors, ETH address/signing, BTC P2PKH transaction
 signing (verified with bitcoinj), and Solana message/signature construction.
-The 2.2.0 run completed **38 tests, 0 failures, 10 opt-in live tests skipped**.
+The 2.3.0 run completed **40 tests, 0 failures, 11 opt-in live tests skipped**
+(plus AVAX/SOL multichain live checks with `MULTICHAIN_LIVE_TEST=1`).
 
 Real CoCo mainnet create/load/fund/send/receive tests are documented in
-[`docs/MAINNET_TEST.md`](docs/MAINNET_TEST.md).
+[`docs/MAINNET_TEST.md`](docs/MAINNET_TEST.md). Release-signing, AVAX, and SOL
+details are in [`docs/RELEASE_2.3.0.md`](docs/RELEASE_2.3.0.md).
 
 Opt-in live checks:
 
@@ -116,12 +142,15 @@ SOLANA_LIVE_TEST=1 SOLANA_TEST_PRIVATE_KEY=<64-hex> ./gradlew :wallet-core:testD
 
 ## Known limitations
 
-- Beta/debug build. It has not been independently audited.
-- BTC/ETH/SOL sends are implemented but have not been mainnet-tested. They are
-  marked **coming soon** in the release announcement.
+- The release APK is signed with the project release key; the project has not
+  been independently audited. Debug builds use a separate debug key.
+- AVAX/SOL live sends are implemented and unit/derivation tested, but need a
+  funded test amount before we can claim a live mainnet transfer. BTC/ETH
+  sends remain untested on mainnet.
+- AVAX/ETH use legacy `gasPrice`; EIP-1559 is not implemented.
 - BTC sends from legacy P2PKH inputs. No RBF/CPFP, and the fee estimate is
   conservative rather than exact.
-- ETH uses legacy `gasPrice`, not EIP-1559. ERC-20 sends use a fixed gas limit.
+- ERC-20 sends use a fixed gas limit.
 - Solana uses the standard 5,000-lamport fee; no priority fee.
 - Transaction history is not shown in the UI.
 - The testnet toggle uses the same seed material. Do not reuse a mainnet seed for

@@ -54,7 +54,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:orientation="horizontal"
-            android:weightSum="6"
+            android:weightSum="7"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/wallet_header">
@@ -81,6 +81,14 @@
                 android:layout_height="40dp"
                 android:layout_weight="1"
                 android:text="ETH"
+                android:textSize="11sp"
+                android:padding="2dp" />
+            <Button
+                android:id="@+id/coin_avax"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:text="AVAX"
                 android:textSize="11sp"
                 android:padding="2dp" />
             <Button

@@ -56,9 +56,11 @@ object HDWallet {
         val btc = deriveBtc(bip39Seed)
         val eth = deriveEth(bip39Seed)
         val sol = deriveSol(bip39Seed)
+        val avax = deriveAvax(bip39Seed)
         map[CoinType.BITCOIN] = btc
         map[CoinType.ETHEREUM] = eth
         map[CoinType.SOLANA] = sol
+        map[CoinType.AVALANCHE] = avax
         map[CoinType.USDC] = eth.copy(coinType = CoinType.USDC)
         map[CoinType.USDT] = eth.copy(coinType = CoinType.USDT)
         return map
@@ -91,6 +93,20 @@ object HDWallet {
         return DerivedKey(
             CoinType.ETHEREUM, privateKey, publicKey,
             ethAddress(publicKey), "m/44'/60'/0'/0/0"
+        )
+    }
+
+    /**
+     * Avalanche C-Chain uses secp256k1 and Ethereum-style 0x addresses.
+     * BIP44 coin type 9000, path m/44'/9000'/0'/0/0.
+     */
+    fun deriveAvax(bip39Seed: ByteArray): DerivedKey {
+        val path = listOf(44L or HARDENED, 9000L or HARDENED, 0L or HARDENED, 0L, 0L)
+        val privateKey = bip32Derive(bip39Seed, path)
+        val publicKey = uncompressedPublicKey(privateKey)
+        return DerivedKey(
+            CoinType.AVALANCHE, privateKey, publicKey,
+            ethAddress(publicKey), "m/44'/9000'/0'/0/0"
         )
     }
 

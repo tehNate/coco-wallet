@@ -72,6 +72,16 @@ class LiveMultiChainTest {
     }
 
     @Test
+    fun `read-only avalanche C-chain RPC responds`() {
+        assumeTrue("set MULTICHAIN_LIVE_TEST=1", System.getenv("MULTICHAIN_LIVE_TEST") == "1")
+        val avax = EthereumRpcClient(CoinType.AVALANCHE.rpc(false), false)
+        val address = "0x7f5a77da334a761fb380fbdfbe154dc17808f8e5"
+        assertTrue(avax.isValidAddress(address, CoinType.AVALANCHE))
+        val balance = avax.getBalance(address, CoinType.AVALANCHE)
+        assertTrue("avax balance: $balance", balance.toBigIntegerOrNull() != null)
+    }
+
+    @Test
     fun `read-only multichain RPCs respond`() {
         assumeTrue("set MULTICHAIN_LIVE_TEST=1", System.getenv("MULTICHAIN_LIVE_TEST") == "1")
 

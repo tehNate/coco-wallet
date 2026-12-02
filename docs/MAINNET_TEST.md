@@ -1,3 +1,9 @@
+> **2.3.0 release-signed update (2026-12-02):** see
+> [`RELEASE_2.3.0.md`](RELEASE_2.3.0.md). The release APK was installed on clean
+> data, all six wallets were restored from seed, and a release-signed mainnet
+> round trip succeeded. AVAX C-Chain and SOL are added with on-device signing;
+> their live sends are pending a funded test amount.
+
 # CoCo Wallet — Mainnet Test
 
 **Date:** 2026-12-02

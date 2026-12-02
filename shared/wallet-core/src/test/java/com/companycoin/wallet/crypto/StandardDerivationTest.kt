@@ -28,6 +28,10 @@ class StandardDerivationTest {
             k[CoinType.SOLANA]!!.address
         )
         assertEquals(
+            "0x38edc949dac6a37cf9d825e26f64aa2cb323cd82",
+            k[CoinType.AVALANCHE]!!.address.lowercase()
+        )
+        assertEquals(
             "5FM25N8HGtacre9TnWQGRK32d1kUp1Gs6Dd7YiYpSPZLjmj6",
             k[CoinType.COCO]!!.address
         )
@@ -61,6 +65,7 @@ class StandardDerivationTest {
         assertFalse(k.containsKey(CoinType.BITCOIN))
         assertFalse(k.containsKey(CoinType.ETHEREUM))
         assertFalse(k.containsKey(CoinType.SOLANA))
+        assertFalse(k.containsKey(CoinType.AVALANCHE))
     }
 
     @Test

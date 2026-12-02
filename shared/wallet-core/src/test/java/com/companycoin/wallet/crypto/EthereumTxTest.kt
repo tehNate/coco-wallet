@@ -50,6 +50,25 @@ class EthereumTxTest {
     }
 
     @Test
+    fun `signs a native avalanche transfer with 43114`() {
+        val to = "0x9858EfFD232B4033E47d90003D41EC34EcaEda94"
+        val raw = EthereumTx.signTransfer(
+            privateKey = privateKey,
+            chainId = 43114,
+            nonce = BigInteger.ONE,
+            gasPrice = BigInteger.valueOf(25_000_000_000L),
+            gasLimit = BigInteger.valueOf(21_000),
+            to = to,
+            value = BigInteger.valueOf(1_000_000_000_000_000_000L),
+        )
+        val decoded = TransactionDecoder.decode(raw)
+        assertEquals(BigInteger.ONE, decoded.nonce)
+        assertEquals(BigInteger.valueOf(21_000), decoded.gasLimit)
+        assertEquals(to.lowercase(), decoded.to.lowercase())
+        assertTrue(raw.startsWith("0x"))
+    }
+
+    @Test
     fun `builds erc20 transfer data`() {
         val data = EthereumTx.erc20TransferData(
             "0x9858EfFD232B4033E47d90003D41EC34EcaEda94",

@@ -364,7 +364,7 @@ class MultiWalletManager(private val context: Context) {
                 // No BIP39 seed for raw-seed wallets; keep only CoCo visible.
                 for (coin in listOf(
                     CoinType.BITCOIN, CoinType.ETHEREUM, CoinType.SOLANA,
-                    CoinType.USDC, CoinType.USDT
+                    CoinType.AVALANCHE, CoinType.USDC, CoinType.USDT
                 )) {
                     prefs.getString("wallet_${walletId}_addr_${coin.name}", null)?.let {
                         editor.putString("wallet_${walletId}_legacy_addr_${coin.name}", it)

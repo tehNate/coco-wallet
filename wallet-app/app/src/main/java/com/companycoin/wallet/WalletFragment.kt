@@ -71,6 +71,7 @@ class WalletFragment : Fragment() {
         binding.testnetBadge.visibility = if (useTestnet) View.VISIBLE else View.GONE
 
         rpcClients[CoinType.ETHEREUM] = EthereumRpcClient(CoinType.ETHEREUM.rpc(useTestnet), useTestnet)
+        rpcClients[CoinType.AVALANCHE] = EthereumRpcClient(CoinType.AVALANCHE.rpc(useTestnet), useTestnet)
         rpcClients[CoinType.BITCOIN] = BitcoinRpcClient(CoinType.BITCOIN.rpc(useTestnet), useTestnet)
         rpcClients[CoinType.SOLANA] = SolanaRpcClient(CoinType.SOLANA.rpc(useTestnet))
         rpcClients[CoinType.COCO] = CoCoChainClient(
@@ -84,8 +85,9 @@ class WalletFragment : Fragment() {
     private fun initCoinButtons() {
         val mapping = mapOf(
             binding.coinCoco to CoinType.COCO, binding.coinBtc to CoinType.BITCOIN,
-            binding.coinEth to CoinType.ETHEREUM, binding.coinSol to CoinType.SOLANA,
-            binding.coinUsdc to CoinType.USDC, binding.coinUsdt to CoinType.USDT,
+            binding.coinEth to CoinType.ETHEREUM, binding.coinAvax to CoinType.AVALANCHE,
+            binding.coinSol to CoinType.SOLANA, binding.coinUsdc to CoinType.USDC,
+            binding.coinUsdt to CoinType.USDT,
         )
         for ((btn, coin) in mapping) {
             coinButtons[coin] = btn
