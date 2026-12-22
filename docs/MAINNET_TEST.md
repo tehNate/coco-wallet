@@ -29,8 +29,9 @@ removed on first launch.
 | `Whole 1` | `5ED9KnY4PMhvDa7Pg41mW3HaLfyN2WgyoUhtQ6vSgC99ELkT` | 0.000891842854 | 0.000891842854 |
 | 204 hot wallet (funder) | `5EZV81eQca94RspnWTQ4zpakpv2UrwLPZ7oUZXyRwUuSLNd6` | 104052.021257002167 | 104048.821040687868 |
 
-Funding used the 204 hot wallet (`COCX_SEED` in `/etc/coco/catchup.env`,
-sr25519). No treasury, sudo, validator, or `setCode` operation was used.
+Funding used a hot wallet on the test build host (seed supplied through
+local environment configuration, sr25519). No treasury, sudo, validator, or
+`setCode` operation was used.
 
 ## Create / load / fund
 
